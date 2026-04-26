@@ -1,0 +1,142 @@
+index.html<!DOCTYPE html>
+<html>
+<head>
+  <title>Dino Realty</title>
+</head>
+<body>
+
+<h1>Dino Realty</h1>
+
+<input id="name" placeholder="Nome do imóvel">
+<input id="price" placeholder="Preço">
+
+<button onclick="addProperty()">Adicionar</button>
+
+<h2>Imóveis</h2>
+
+<div id="list"></div>
+
+<script>
+
+const API = "http://localhost:3000"
+
+async function loadProperties() {
+
+  const res = await fetch(API + "/properties")
+  const data = await res.json()
+
+  document.getElementById("list").innerHTML =
+    data.map(p => `
+      <div>
+        <h3>${p.name}</h3>
+        <p>${p.price} MZN</p>
+
+        <button onclick="deleteProperty('${p._id}')">
+          apagar
+        </button>
+      </div>
+    `).join("")
+}
+
+async function addProperty() {
+
+  const name = document.getElementById("name").value
+  const price = document.getElementById("price").value
+
+  await fetch(API + "/properties", {
+    method: "POST",
+    headers: {
+      "Content-Type":"application/json"
+    },
+    body: JSON.stringify({
+      name,
+      price
+    })
+  })
+
+  loadProperties()
+}
+
+async function deleteProperty(id) {
+
+  await fetch(API + "/properties/" + id, {
+    method: "DELETE"
+  })
+
+  loadProperties()
+}
+
+loadProperties()
+
+</script>
+
+</body>
+</html>
+server.jsconst express = require("express")
+const mongoose = require("mongoose")
+const cors = require("cors")
+
+const app = express()
+
+app.use(cors())
+app.use(express.json())
+
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB conectado"))
+.catch(err => console.log(err))
+
+const Property = mongoose.model("Property", {
+
+    name: String,
+    price: Number
+
+})
+
+app.get("/properties", async (req, res) => {
+
+    const data = await Property.find()
+
+    res.json(data)
+
+})
+
+app.post("/properties", async (req, res) => {
+
+    const newProperty = new Property(req.body)
+
+    await newProperty.save()
+
+    res.json({
+        success:true
+    })
+
+})
+
+app.delete("/properties/:id", async (req, res) => {
+
+    await Property.findByIdAndDelete(req.params.id)
+
+    res.json({
+        success:true
+    })
+
+})
+
+app.listen(process.env.PORT || 3000, () => {
+
+    console.log("Servidor online")
+
+})
+package.json{
+  "name": "dino-realty",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start":"node server.js"
+  },
+  "dependencies": {
+    "cors":"^2.8.5",
+    "express":"^4.18.2",
+    "mongoose":"^7.0.0"
+  }
+}
